@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CardHeader, Empty, ErrorNote, PageHeader, Spinner, StatusBadge } from '../../../shared/ui/ui';
+import { Button, Card, CardHeader, Empty, ErrorNote, PageHeader, Skeleton, StatusBadge } from '../../../shared/ui/ui';
+import { ActivityChart } from './ActivityChart';
 import { cap, timeAgo } from '../../../shared/lib/format';
 import { useDashboardViewModel } from '../viewmodel/useDashboardViewModel';
 import type { JobStatus } from '../../posts/model/post.types';
@@ -25,7 +26,18 @@ function Stat({ label, value, note }: { label: string; value: number; note: stri
 
 export function DashboardPage() {
   const { stats, error, loading, jobTotal, successRate } = useDashboardViewModel();
-  if (loading) return <Spinner />;
+  if (loading)
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[124px] rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="h-[320px] rounded-2xl" />
+      </div>
+    );
   if (!stats) return <ErrorNote message={error} />;
 
   return (
@@ -51,52 +63,18 @@ export function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card>
-          <CardHeader title="Publishing pipeline" meta={`${jobTotal} jobs`} />
+          <CardHeader title="Activity" meta="Last 14 days" />
           <div className="p-5">
-            {jobTotal === 0 ? (
-              <Empty title="Nothing in the queue">Approved posts appear here once they are sent to publishing</Empty>
-            ) : (
-              <>
-                <div className="flex h-3 overflow-hidden rounded-full bg-raised">
-                  {PIPELINE.map((p) =>
-                    stats.jobs[p.status] ? (
-                      <div
-                        key={p.status}
-                        style={{ width: `${(stats.jobs[p.status] / jobTotal) * 100}%`, background: p.color }}
-                        className="transition-[width] duration-500"
-                        title={`${p.label}: ${stats.jobs[p.status]}`}
-                      />
-                    ) : null,
-                  )}
-                </div>
-                <ul className="mt-6 divide-y divide-line">
-                  {PIPELINE.map((p) => (
-                    <li key={p.status} className="flex h-11 items-center justify-between text-sm">
-                      <span className="flex items-center gap-3">
-                        <span className="size-2 rounded-full" style={{ background: p.color }} />
-                        {p.label}
-                      </span>
-                      <span className="flex items-center gap-4">
-                        <span className="w-12 text-right font-mono text-xs text-ink-3 tabular">
-                          {Math.round((stats.jobs[p.status] / jobTotal) * 100)}%
-                        </span>
-                        <span className="w-8 text-right font-medium tabular">{stats.jobs[p.status]}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            <ActivityChart data={stats.activity} />
           </div>
         </Card>
-
         <Card>
           <CardHeader title="Recent jobs" action={<Link to="/jobs" className="text-sm text-pencil hover:underline">All jobs</Link>} />
           {stats.recentJobs.length === 0 ? (
             <Empty title="No jobs yet" />
           ) : (
             <ul className="divide-y divide-line">
-              {stats.recentJobs.map((j) => (
+              {stats.recentJobs.slice(0, 6).map((j) => (
                 <li key={j.id}>
                   <Link to={`/posts/${j.postId}`} className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-raised">
                     <span className="min-w-0">
@@ -113,6 +91,39 @@ export function DashboardPage() {
           )}
         </Card>
       </div>
+
+      <Card>
+        <CardHeader title="Publishing pipeline" meta={`${jobTotal} jobs`} />
+        <div className="p-5">
+          {jobTotal === 0 ? (
+            <Empty title="Nothing in the queue">Approved posts appear here once they are sent to publishing</Empty>
+          ) : (
+            <>
+              <div className="flex h-2 overflow-hidden rounded-full bg-raised">
+                {PIPELINE.map((p) =>
+                  stats.jobs[p.status] ? (
+                    <div key={p.status} style={{ width: `${(stats.jobs[p.status] / jobTotal) * 100}%`, background: p.color }} className="transition-[width] duration-500" />
+                  ) : null,
+                )}
+              </div>
+              <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-5">
+                {PIPELINE.map((p) => (
+                  <li key={p.status} className="text-sm">
+                    <span className="flex items-center gap-2 text-ink-2">
+                      <span className="size-2 rounded-full" style={{ background: p.color }} />
+                      {p.label}
+                    </span>
+                    <span className="mt-1 flex items-baseline gap-2">
+                      <span className="text-[20px] font-medium tabular">{stats.jobs[p.status]}</span>
+                      <span className="font-mono text-xs text-ink-3 tabular">{Math.round((stats.jobs[p.status] / jobTotal) * 100)}%</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </Card>
     </div>
   );
 }

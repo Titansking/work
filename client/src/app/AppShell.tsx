@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LayoutGrid, ListChecks, PenLine, Rows3 } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { getReviewer, setReviewer } from '../shared/api/http';
 import { dashboardApi } from '../features/dashboard/model/dashboard.api';
 
@@ -48,6 +48,41 @@ function SystemStatus() {
   );
 }
 
+const CRUMBS: Record<string, string> = { '': 'Overview', compose: 'New post', posts: 'Posts', jobs: 'Jobs' };
+
+function TopBar({ reviewer }: { reviewer: string }) {
+  const parts = useLocation().pathname.split('/').filter(Boolean);
+  const crumbs = parts.length === 0 ? [{ to: '/', label: 'Overview' }] : parts.map((p, i) => ({
+    to: '/' + parts.slice(0, i + 1).join('/'),
+    label: CRUMBS[p] ?? 'Post',
+  }));
+  const initials = reviewer.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'R';
+  return (
+    <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-line bg-[rgb(250_250_250/0.85)] px-4 backdrop-blur sm:px-8">
+      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
+        <span className="text-ink-3">Workspace</span>
+        {crumbs.map((c, i) => (
+          <span key={c.to} className="flex min-w-0 items-center gap-2">
+            <span className="text-ink-3">/</span>
+            {i === crumbs.length - 1 ? (
+              <span className="truncate font-medium">{c.label}</span>
+            ) : (
+              <Link to={c.to} className="text-ink-2 transition-colors hover:text-ink">{c.label}</Link>
+            )}
+          </span>
+        ))}
+      </nav>
+      <div className="flex items-center gap-3">
+        <span className="hidden items-center gap-2 rounded-md border border-line bg-card px-2 py-1 font-mono text-[11px] text-ink-2 sm:flex">
+          <span className="size-1.5 rounded-full bg-warn" />
+          Sandbox · mock publishing
+        </span>
+        <span title={reviewer} className="flex size-8 items-center justify-center rounded-full bg-ink text-xs font-medium text-white">{initials}</span>
+      </div>
+    </header>
+  );
+}
+
 export function AppShell() {
   const [reviewer, setName] = useState(getReviewer);
 
@@ -90,9 +125,12 @@ export function AppShell() {
           <SystemStatus />
         </div>
       </aside>
-      <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-8 lg:py-12">
-        <Outlet />
-      </main>
+      <div className="min-w-0">
+        <TopBar reviewer={reviewer} />
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-8 lg:py-10">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { postsApi } from '../model/posts.api';
 import type { Post } from '../model/post.types';
-import { toLocalInput } from '../../../shared/lib/format';
+import { formatDateTime, toLocalInput } from '../../../shared/lib/format';
+import { useToast } from '../../../shared/ui/toast';
 
 type Action = 'regenerate' | 'save' | 'approve' | 'reject' | 'publish' | null;
 
 export function usePostDetailViewModel(id: string) {
   const [post, setPost] = useState<Post | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
+  const [confirm, setConfirm] = useState<'publish' | 'reject' | null>(null);
   const [busy, setBusy] = useState<Action>(null);
 
   const [editing, setEditing] = useState(false);
@@ -40,19 +42,18 @@ export function usePostDetailViewModel(id: string) {
 
   async function run(action: Action, fn: () => Promise<Post | void>, success?: string) {
     setBusy(action);
-    setError(null);
-    setNotice(null);
     try {
       const result = await fn();
       if (result) setPost(result);
       else await load();
-      if (success) setNotice(success);
+      if (success) toast('success', success);
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      toast('error', (e as Error).message);
       return false;
     } finally {
       setBusy(null);
+      setConfirm(null);
     }
   }
 
@@ -88,9 +89,9 @@ export function usePostDetailViewModel(id: string) {
           id,
           mode === 'now' ? { mode: 'now' } : { mode: 'schedule', scheduledAt: new Date(scheduledAt).toISOString() },
         );
-        if (!res.created.length && res.duplicates.length) setNotice('Already sent to publishing. No duplicate created');
+        if (!res.created.length && res.duplicates.length) toast('success', 'Already sent to publishing. No duplicate jobs created');
       },
-      mode === 'now' ? 'Queued for publishing' : 'Scheduled',
+      mode === 'now' ? 'Queued for publishing' : `Scheduled for ${formatDateTime(new Date(scheduledAt).toISOString())}`,
     );
 
   const locked = (post?.jobs.length ?? 0) > 0;
@@ -98,7 +99,8 @@ export function usePostDetailViewModel(id: string) {
   return {
     post,
     error,
-    notice,
+    confirm,
+    setConfirm,
     busy,
     locked,
     editing,

@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './app/AppShell';
+import { ToastProvider } from './shared/ui/toast';
 import { ComposePage } from './features/compose/view/ComposePage';
 import { DashboardPage } from './features/dashboard/view/DashboardPage';
 import { JobsPage } from './features/jobs/view/JobsPage';
@@ -8,6 +9,7 @@ import { PostsPage } from './features/posts/view/PostsPage';
 
 export default function App() {
   return (
+    <ToastProvider>
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell />}>
@@ -19,5 +21,6 @@ export default function App() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </ToastProvider>
   );
 }

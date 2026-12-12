@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, CircleAlert, Pencil, RefreshCw, Send, TriangleAlert, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, Card, CardHeader, ErrorNote, Field, Spinner, StatusBadge, inputClass } from '../../../shared/ui/ui';
+import { Button, Card, CardHeader, ErrorNote, Field, Skeleton, StatusBadge, inputClass } from '../../../shared/ui/ui';
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog';
 import { cap, formatDateTime, timeAgo } from '../../../shared/lib/format';
 import { usePostDetailViewModel } from '../viewmodel/usePostDetailViewModel';
 import { PostPreview } from './PostPreview';
@@ -20,7 +21,18 @@ export function PostDetailPage() {
   const vm = usePostDetailViewModel(id);
   const { post } = vm;
 
-  if (!post) return vm.error ? <ErrorNote message={vm.error} /> : <Spinner />;
+  if (!post)
+    return vm.error ? (
+      <ErrorNote message={vm.error} />
+    ) : (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-80" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <Skeleton className="h-[480px] rounded-2xl" />
+          <Skeleton className="h-[480px] rounded-2xl" />
+        </div>
+      </div>
+    );
 
   const issues = [...post.validation.blocking, ...post.validation.warnings];
   const content = vm.editing
@@ -43,12 +55,29 @@ export function PostDetailPage() {
         <StatusBadge status={post.status} />
       </div>
 
-      {(vm.error || vm.notice) && (
-        <div className="mb-6 space-y-2">
-          <ErrorNote message={vm.error} />
-          {vm.notice && <p className="rounded-lg border border-line bg-pencil-soft px-3 py-2 text-sm text-pencil">{vm.notice}</p>}
-        </div>
-      )}
+      <ConfirmDialog
+        open={vm.confirm === 'publish'}
+        title={vm.mode === 'now' ? 'Publish this post now?' : 'Schedule this post?'}
+        confirmLabel={vm.mode === 'now' ? 'Publish now' : 'Schedule'}
+        busy={vm.busy === 'publish'}
+        onConfirm={vm.publish}
+        onCancel={() => vm.setConfirm(null)}
+      >
+        It goes to {post.platforms.map((p) => p[0].toUpperCase() + p.slice(1)).join(' and ')}
+        {vm.mode === 'schedule' ? ` on ${new Date(vm.scheduledAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. The content is locked
+        after this and can no longer be edited.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={vm.confirm === 'reject'}
+        title="Reject this post?"
+        confirmLabel="Reject post"
+        danger
+        busy={vm.busy === 'reject'}
+        onConfirm={vm.reject}
+        onCancel={() => vm.setConfirm(null)}
+      >
+        The rejection and your note are recorded in the history. Editing or regenerating sends it back to draft.
+      </ConfirmDialog>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-6">
@@ -147,7 +176,7 @@ export function PostDetailPage() {
                     >
                       Approve
                     </Button>
-                    <Button variant="danger" className="flex-1" busy={vm.busy === 'reject'} disabled={post.status === 'rejected'} onClick={vm.reject} icon={<X size={16} strokeWidth={1.5} />}>
+                    <Button variant="danger" className="flex-1" disabled={post.status === 'rejected'} onClick={() => vm.setConfirm('reject')} icon={<X size={16} strokeWidth={1.5} />}>
                       Reject
                     </Button>
                   </div>
@@ -198,7 +227,7 @@ export function PostDetailPage() {
                   {vm.mode === 'schedule' && (
                     <input type="datetime-local" className={inputClass} min={vm.minSchedule} value={vm.scheduledAt} onChange={(e) => vm.setScheduledAt(e.target.value)} />
                   )}
-                  <Button variant="primary" className="w-full" busy={vm.busy === 'publish'} onClick={vm.publish} icon={<Send size={16} strokeWidth={1.5} />}>
+                  <Button variant="primary" className="w-full" onClick={() => vm.setConfirm('publish')} icon={<Send size={16} strokeWidth={1.5} />}>
                     {vm.mode === 'now' ? `Publish to ${post.platforms.length} platform${post.platforms.length > 1 ? 's' : ''}` : 'Schedule post'}
                   </Button>
                 </>

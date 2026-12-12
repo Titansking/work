@@ -9,6 +9,7 @@ export interface DashboardStats {
   publishedPosts: number;
   failedJobs: number;
   recentJobs: PublishJob[];
+  activity: { day: string; created: number; published: number; failed: number }[];
 }
 
 export const dashboardApi = {
