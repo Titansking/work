@@ -13,6 +13,7 @@ All of them have free plans.
 | --- | --- | --- |
 | **Neon** (neon.tech) | Create a project. Under Connection details, turn **Connection pooling off** | Direct connection string, `postgresql://...neon.tech/neondb?sslmode=require`, as `DATABASE_URL` |
 | **Upstash** (upstash.com) | Create a Redis database (any region near the app) | The `rediss://default:<password>@<host>:6379` URL, as `REDIS_URL` |
+| **MongoDB Atlas** (optional, instead of Neon) | Create a free M0 cluster. Under Network Access, allow `0.0.0.0/0`. Create a database user | `mongodb+srv://...` as `MONGO_URI`, and set `DB_PROVIDER=mongo` |
 | **Groq** (console.groq.com) | Go to API Keys and create a key | `GROQ_API_KEY` |
 
 Use the **direct** Neon URL, not the pooled one. `prisma migrate deploy` needs a direct connection, and the pooler runs PgBouncer in transaction mode.
@@ -37,7 +38,7 @@ git push -u origin main
 | --- | --- |
 | Runtime | Node |
 | Build command | `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build` |
-| Start command | `cd server && npx prisma migrate deploy && node dist/index.js` |
+| Start command | `cd server && npm run start:prod` (runs migrations only when `DB_PROVIDER=postgres`) |
 | Health check path | `/api/health` |
 | Instance type | Free |
 | Env vars | `NODE_VERSION=22`, `NODE_ENV=production`, `DATABASE_URL`, `REDIS_URL`, `GROQ_API_KEY`, `RUN_WORKER=true`, `MOCK_FAILURE_RATE=0.25` |
@@ -78,7 +79,9 @@ GROQ_API_KEY=... docker compose up --build   # http://localhost:4000
 
 | Name | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | yes | — | PostgreSQL connection string |
+| `DB_PROVIDER` | no | `postgres` | `postgres` or `mongo` |
+| `DATABASE_URL` | if postgres | — | PostgreSQL connection string |
+| `MONGO_URI` | if mongo | — | MongoDB connection string |
 | `REDIS_URL` | yes | `redis://127.0.0.1:6379` | `rediss://` enables TLS |
 | `GROQ_API_KEY` | for AI | — | Without it, generate returns 503 |
 | `GROQ_MODEL` | no | `llama-3.3-70b-versatile` | |

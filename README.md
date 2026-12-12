@@ -36,7 +36,8 @@ Postdesk is a web app where a business drafts social media posts with AI, review
 ```
 client/  React 19 + Vite + Tailwind, feature-based MVVM
 server/  Node + Express 5 + TypeScript, feature-based clean architecture
-         Prisma + PostgreSQL, BullMQ + Redis, LangGraph + Groq (Llama 3.3 70B)
+         PostgreSQL (Prisma) or MongoDB (Mongoose), chosen with DB_PROVIDER
+         BullMQ + Redis, LangGraph + Groq (Llama 3.3 70B)
 ```
 
 ```
@@ -131,14 +132,31 @@ GROQ_API_KEY=your_key docker compose up --build    # app on http://localhost:400
 
 This starts Postgres, Redis, the API (which also serves the built UI) and a **separate worker** container.
 
+### Switching database
+
+```bash
+DB_PROVIDER=postgres DATABASE_URL=postgresql://...   npm run dev   # Prisma, runs migrations on deploy
+DB_PROVIDER=mongo    MONGO_URI=mongodb://...         npm run dev   # Mongoose, builds indexes on boot
+```
+
+Services only depend on repository interfaces (`PostRepository`, `PublishJobRepository`, `AuthRepository`, `DashboardRepository`). `src/repositories.ts` builds the Prisma or Mongoose versions from `DB_PROVIDER`. Both databases enforce the same guarantees:
+- **Idempotency:** a unique `idempotencyKey` plus a unique `(postId, platform)`. Prisma `P2002` and Mongo `E11000` are both treated as duplicates.
+- **Sessions:** stored as hashed tokens. In Mongo, a TTL index also deletes expired sessions automatically.
+- **Same response shapes:** UUID string ids in both, so the API and UI behave identically.
+
+If the URL for the selected database is missing or points to the wrong kind of database, boot stops with a clear error.
+
 ### Tests
 
 ```bash
-cd server && npm test
+cd server && npm test                       # unit tests + MongoDB contract tests (in-memory MongoDB)
+TEST_DATABASE_URL=postgresql://localhost:5432/postpilot_test npm test   # also runs the contract on Postgres
 ```
 
 The tests cover:
 - the claim validator rules,
+- `DB_PROVIDER` switching: aliases, required URL per provider, clear errors, factory picks the right implementation,
+- a **repository contract** run against both MongoDB and PostgreSQL: CRUD, history order, unique idempotency key, atomic log append, idempotent publishing through the real service, users and sessions, dashboard stats,
 - password hashing, session lifecycle and expiry,
 - the sliding-window rate limiter (rolling capacity, retry time),
 - the approval gate (blocking claims, edits resetting approval, content locked after publishing),
@@ -152,7 +170,9 @@ The tests cover:
 
 | Name | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string |
+| `DB_PROVIDER` | `postgres` (default) or `mongo`. Also accepts `postgresql`, `pg` and `mongodb` |
+| `DATABASE_URL` | PostgreSQL connection string, required when `DB_PROVIDER=postgres` |
+| `MONGO_URI` | MongoDB connection string, required when `DB_PROVIDER=mongo` (Atlas `mongodb+srv://` works) |
 | `REDIS_URL` | Redis URL (`rediss://` for TLS, e.g. Upstash) |
 | `GROQ_API_KEY` | Groq API key for generation and AI claim review |
 | `GROQ_MODEL` | default `llama-3.3-70b-versatile` |

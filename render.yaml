@@ -4,14 +4,18 @@ services:
     runtime: node
     plan: free
     buildCommand: cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build
-    startCommand: cd server && npx prisma migrate deploy && node dist/index.js
+    startCommand: cd server && npm run start:prod
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
         value: production
+      - key: DB_PROVIDER
+        value: postgres
       - key: DATABASE_URL
+        sync: false
+      - key: MONGO_URI
         sync: false
       - key: REDIS_URL
         sync: false

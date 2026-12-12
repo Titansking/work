@@ -1,5 +1,4 @@
-import type { ApprovalAction, Post, PostStatus, Prisma } from '@prisma/client';
-import { prisma } from '../../shared/prisma.js';
+import type { ApprovalAction, Post, PostStatus, Prisma, PrismaClient } from '@prisma/client';
 
 export type PostWithRelations = Prisma.PostGetPayload<{ include: { history: true; jobs: true } }>;
 
@@ -16,7 +15,7 @@ const include = {
   jobs: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.PostInclude;
 
-export const prismaPostRepository: PostRepository = {
+export const createPrismaPostRepository = (prisma: PrismaClient): PostRepository => ({
   create: (data) => prisma.post.create({ data }),
   findById: (id) => prisma.post.findUnique({ where: { id }, include }),
   list: ({ status }) => prisma.post.findMany({ where: { status }, include, orderBy: { createdAt: 'desc' }, take: 200 }),
@@ -26,4 +25,4 @@ export const prismaPostRepository: PostRepository = {
       data: { postId, action, actor, note, snapshot: snapshot as Prisma.InputJsonValue | undefined },
     });
   },
-};
+});

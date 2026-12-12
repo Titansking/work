@@ -1,5 +1,4 @@
-import type { JobStatus, Platform, Prisma, PublishJob } from '@prisma/client';
-import { prisma } from '../../shared/prisma.js';
+import type { JobStatus, Platform, Prisma, PrismaClient, PublishJob } from '@prisma/client';
 
 export interface JobLog {
   at: string;
@@ -29,7 +28,9 @@ export interface PublishJobRepository {
 
 const postSummary = { post: { select: { id: true, businessName: true, topic: true, status: true } } } as const;
 
-export const prismaPublishJobRepository: PublishJobRepository = {
+export const emptyJobCounts = (): Record<JobStatus, number> => ({ queued: 0, scheduled: 0, processing: 0, published: 0, failed: 0 });
+
+export const createPrismaPublishJobRepository = (prisma: PrismaClient): PublishJobRepository => ({
   create: (data) => prisma.publishJob.create({ data: { ...data, logs: [] } }),
   findById: (id) => prisma.publishJob.findUnique({ where: { id } }),
   findByKey: (idempotencyKey) => prisma.publishJob.findUnique({ where: { idempotencyKey } }),
@@ -44,8 +45,8 @@ export const prismaPublishJobRepository: PublishJobRepository = {
   },
   countByStatus: async () => {
     const rows = await prisma.publishJob.groupBy({ by: ['status'], _count: { _all: true } });
-    const out = { queued: 0, scheduled: 0, processing: 0, published: 0, failed: 0 };
+    const out = emptyJobCounts();
     for (const r of rows) out[r.status] = r._count._all;
     return out;
   },
-};
+});

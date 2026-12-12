@@ -1,10 +1,20 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const schema = z.object({
+const provider = z.preprocess(
+  (v) => {
+    const s = String(v ?? 'postgres').trim().toLowerCase();
+    return s === 'mongodb' ? 'mongo' : s === 'postgresql' || s === 'pg' ? 'postgres' : s;
+  },
+  z.enum(['postgres', 'mongo']),
+);
+
+export const envSchema = z.object({
+  DB_PROVIDER: provider,
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().default(4000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DATABASE_URL: z.string().optional(),
+  MONGO_URI: z.string().optional(),
   REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
@@ -19,6 +29,25 @@ const schema = z.object({
     .string()
     .default('true')
     .transform((v) => v === 'true'),
+}).superRefine((e, ctx) => {
+  // The connection string for the selected database is required; the other one is ignored.
+  if (e.DB_PROVIDER === 'postgres' && !e.DATABASE_URL?.startsWith('postgres')) {
+    ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'DATABASE_URL (postgres://...) is required when DB_PROVIDER=postgres' });
+  }
+  if (e.DB_PROVIDER === 'mongo' && !e.MONGO_URI?.startsWith('mongodb')) {
+    ctx.addIssue({ code: 'custom', path: ['MONGO_URI'], message: 'MONGO_URI (mongodb://... or mongodb+srv://...) is required when DB_PROVIDER=mongo' });
+  }
 });
 
-export const env = schema.parse(process.env);
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(raw: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const lines = result.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid environment configuration:\n${lines}`);
+  }
+  return result.data;
+}
+
+export const env = parseEnv(process.env);

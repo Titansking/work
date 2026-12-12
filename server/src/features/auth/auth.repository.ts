@@ -1,5 +1,4 @@
-import type { Session, User } from '@prisma/client';
-import { prisma } from '../../shared/prisma.js';
+import type { PrismaClient, Session, User } from '@prisma/client';
 
 export type SessionWithUser = Session & { user: User };
 
@@ -11,7 +10,7 @@ export interface AuthRepository {
   upsertUser(data: { email: string; name: string; passwordHash: string; role: 'admin' | 'reviewer' }): Promise<User>;
 }
 
-export const prismaAuthRepository: AuthRepository = {
+export const createPrismaAuthRepository = (prisma: PrismaClient): AuthRepository => ({
   findUserByEmail: (email) => prisma.user.findUnique({ where: { email } }),
   createSession: (data) => prisma.session.create({ data }),
   findSession: (id) => prisma.session.findUnique({ where: { id }, include: { user: true } }),
@@ -20,4 +19,4 @@ export const prismaAuthRepository: AuthRepository = {
   },
   upsertUser: (data) =>
     prisma.user.upsert({ where: { email: data.email }, update: { passwordHash: data.passwordHash }, create: data }),
-};
+});

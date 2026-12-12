@@ -15,8 +15,11 @@ export class AppError extends Error {
 export const notFound = (what: string) => new AppError(404, `${what} not found`);
 export const conflict = (message: string, details?: unknown) => new AppError(409, message, details);
 
-export const isDuplicateKeyError = (err: unknown) =>
-  typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002';
+/** Unique-constraint violation from either database: Prisma P2002 or MongoDB E11000. */
+export const isDuplicateKeyError = (err: unknown) => {
+  const code = typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined;
+  return code === 'P2002' || code === 11000;
+};
 
 export const notFoundRoute: RequestHandler = (req, _res, next) =>
   next(new AppError(404, `Route ${req.method} ${req.path} not found`));

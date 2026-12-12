@@ -1,19 +1,14 @@
 import { env } from './config/env.js';
-import { prismaAuthRepository } from './features/auth/auth.repository.js';
 import { AuthService } from './features/auth/auth.service.js';
 import { llm } from './features/generation/llm.js';
-import { prismaPostRepository } from './features/posts/post.repository.js';
 import { PostService } from './features/posts/post.service.js';
 import { bullPublishQueue } from './features/publishing/publish.queue.js';
-import { prismaPublishJobRepository } from './features/publishing/publishJob.repository.js';
 import { PublishingService } from './features/publishing/publishing.service.js';
+import { createRepositories } from './repositories.js';
 
-export const postService = new PostService(prismaPostRepository, llm);
-export const publishingService = new PublishingService(
-  prismaPostRepository,
-  prismaPublishJobRepository,
-  bullPublishQueue,
-  env.PUBLISH_ATTEMPTS,
-);
+// DB_PROVIDER=postgres|mongo selects the storage; everything below is the same for both.
+export const repos = createRepositories(env);
 
-export const authService = new AuthService(prismaAuthRepository, env.SESSION_TTL_HOURS);
+export const postService = new PostService(repos.posts, llm);
+export const publishingService = new PublishingService(repos.posts, repos.jobs, bullPublishQueue, env.PUBLISH_ATTEMPTS);
+export const authService = new AuthService(repos.auth, env.SESSION_TTL_HOURS);

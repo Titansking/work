@@ -15,6 +15,31 @@ flowchart LR
 
 In production, the API, the worker and the built React files run in **one Node process** (`RUN_WORKER=true`), so they fit one free instance. `docker-compose.yml` runs the worker as its own container instead. Both modes use the same code; only the entrypoint differs (`index.ts` or `worker.ts`).
 
+## Storage: PostgreSQL or MongoDB
+
+`DB_PROVIDER` picks the storage at boot. `src/repositories.ts` returns one `Repositories` object, and nothing else in the app knows which database is behind it.
+
+```mermaid
+flowchart LR
+  env[DB_PROVIDER] --> f{createRepositories}
+  f -- postgres --> p[Prisma repositories<br/>PostgreSQL]
+  f -- mongo --> m[Mongoose repositories<br/>MongoDB]
+  p & m --> I[PostRepository · PublishJobRepository<br/>AuthRepository · DashboardRepository]
+  I --> S[PostService · PublishingService · AuthService · worker]
+```
+
+| Concern | PostgreSQL (Prisma) | MongoDB (Mongoose) |
+| --- | --- | --- |
+| Ids | `uuid` primary keys | `_id` holds a UUID string, mapped to `id` |
+| Idempotency | `UNIQUE(idempotencyKey)`, `UNIQUE(postId, platform)` | Same unique indexes, built before the server accepts requests |
+| Duplicate detection | `P2002` | `E11000` (both go through `isDuplicateKeyError`) |
+| History and jobs | foreign keys with cascade delete | separate collections joined in the repository |
+| Job log append | read-modify-write on a JSON column | atomic `$push` |
+| Expired sessions | removed on lookup | removed on lookup, plus a TTL index |
+| Schema changes | `prisma migrate deploy` on start | indexes synced on connect |
+
+A single contract test suite (`src/test/repositories.contract.test.ts`) runs the same assertions against both databases.
+
 ## Layers (backend)
 
 Each feature folder has the same layers. A request goes down the layers in this order:

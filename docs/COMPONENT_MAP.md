@@ -10,6 +10,8 @@ flowchart TB
   end
   app[app.ts<br/>express, routes, static client, error handler]
   container[container.ts<br/>dependency wiring]
+  factory[repositories.ts<br/>DB_PROVIDER → Prisma or Mongoose]
+  container --> factory
 
   subgraph posts[features/posts]
     pr[post.routes.ts]

@@ -1,16 +1,15 @@
 import { UnrecoverableError, Worker } from 'bullmq';
 import { env } from '../../config/env.js';
 import { redisConnection } from '../../shared/redis.js';
-import { prismaPostRepository } from '../posts/post.repository.js';
+import { repos } from '../../container.js';
 import { MockSocialProvider } from './mockProvider.js';
 import { NonRetryableError, processPublishJob } from './publish.processor.js';
 import { PUBLISH_QUEUE } from './publish.queue.js';
-import { prismaPublishJobRepository } from './publishJob.repository.js';
 
 export function startPublishWorker() {
   const deps = {
-    posts: prismaPostRepository,
-    jobs: prismaPublishJobRepository,
+    posts: repos.posts,
+    jobs: repos.jobs,
     provider: new MockSocialProvider(env.MOCK_FAILURE_RATE),
   };
 
