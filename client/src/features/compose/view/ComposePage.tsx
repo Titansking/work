@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 import { TONES } from '../../posts/model/post.types';
 import { Button, Card, ErrorNote, Field, PageHeader, inputClass } from '../../../shared/ui/ui';
 import { useComposeViewModel } from '../viewmodel/useComposeViewModel';
@@ -82,7 +82,7 @@ export function ComposePage() {
 
           <div className="flex items-center justify-between gap-4 border-t border-line pt-6">
             <p className="text-xs text-ink-3">Generation, claim review and one revision take about 5 to 10 seconds</p>
-            <Button type="submit" variant="primary" busy={vm.busy} disabled={!vm.canSubmit} icon={<Sparkles size={16} strokeWidth={1.5} />}>
+            <Button type="submit" variant="primary" busy={vm.busy} disabled={!vm.canSubmit} icon={<PenLine size={16} strokeWidth={1.5} />}>
               {vm.busy ? 'Writing draft' : 'Generate draft'}
             </Button>
           </div>

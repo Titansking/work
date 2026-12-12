@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, CircleAlert, Pencil, RefreshCw, Send, TriangleAlert, X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, Card, CardHeader, ErrorNote, Field, Spinner, StatusBadge, inputClass } from '../../../shared/ui/ui';
-import { formatDateTime, timeAgo } from '../../../shared/lib/format';
+import { cap, formatDateTime, timeAgo } from '../../../shared/lib/format';
 import { usePostDetailViewModel } from '../viewmodel/usePostDetailViewModel';
 import { PostPreview } from './PostPreview';
 import type { ApprovalEvent } from '../model/post.types';
@@ -55,7 +55,7 @@ export function PostDetailPage() {
           <div className={`grid gap-6 ${post.platforms.length > 1 ? 'xl:grid-cols-2' : ''}`}>
             {post.platforms.map((p) => (
               <div key={p}>
-                <p className="mb-2 font-mono text-xs text-ink-3 capitalize">{p} preview</p>
+                <p className="mb-2 font-mono text-xs text-ink-3">{cap(p)} preview</p>
                 <PostPreview platform={p} content={content} issues={vm.editing ? [] : issues} />
               </div>
             ))}

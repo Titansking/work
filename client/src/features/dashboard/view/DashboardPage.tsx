@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, Card, CardHeader, Empty, ErrorNote, PageHeader, Spinner, StatusBadge } from '../../../shared/ui/ui';
-import { timeAgo } from '../../../shared/lib/format';
+import { cap, timeAgo } from '../../../shared/lib/format';
 import { useDashboardViewModel } from '../viewmodel/useDashboardViewModel';
 import type { JobStatus } from '../../posts/model/post.types';
 
@@ -101,8 +101,8 @@ export function DashboardPage() {
                   <Link to={`/posts/${j.postId}`} className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-raised">
                     <span className="min-w-0">
                       <span className="block truncate text-sm">{j.post?.topic}</span>
-                      <span className="font-mono text-xs text-ink-3 capitalize">
-                        {j.platform} · {timeAgo(j.updatedAt)}
+                      <span className="font-mono text-xs text-ink-3">
+                        {cap(j.platform)} · {timeAgo(j.updatedAt)}
                       </span>
                     </span>
                     <StatusBadge status={j.status} />

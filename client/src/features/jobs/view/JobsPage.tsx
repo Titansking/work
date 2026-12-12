@@ -2,7 +2,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button, Card, CardHeader, Empty, ErrorNote, PageHeader, Spinner, StatusBadge } from '../../../shared/ui/ui';
 import { Tabs } from '../../../shared/ui/Tabs';
-import { formatDateTime, timeAgo } from '../../../shared/lib/format';
+import { cap, formatDateTime, timeAgo } from '../../../shared/lib/format';
 import { useJobsViewModel } from '../viewmodel/useJobsViewModel';
 import type { JobStatus, PublishJob } from '../../posts/model/post.types';
 
@@ -10,7 +10,7 @@ const STATUSES: JobStatus[] = ['queued', 'scheduled', 'processing', 'published',
 
 function JobDetail({ job, onClose, onRetry, retrying }: { job: PublishJob; onClose: () => void; onRetry: () => void; retrying: boolean }) {
   const rows: [string, string][] = [
-    ['Platform', job.platform],
+    ['Platform', cap(job.platform)],
     ['Attempts', `${job.attempts} of ${job.maxAttempts}`],
     ['Scheduled', formatDateTime(job.scheduledAt)],
     ['Published', formatDateTime(job.publishedAt)],
@@ -38,7 +38,7 @@ function JobDetail({ job, onClose, onRetry, retrying }: { job: PublishJob; onClo
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4">
               <dt className="text-ink-3">{k}</dt>
-              <dd className="truncate text-right font-mono text-xs leading-5 capitalize">{v}</dd>
+              <dd className="truncate text-right font-mono text-xs leading-5">{v}</dd>
             </div>
           ))}
         </dl>
