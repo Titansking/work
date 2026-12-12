@@ -28,7 +28,7 @@ export function ActivityChart({ data }: { data: ActivityPoint[] }) {
               <span className="size-2 rounded-sm bg-pencil" /> Published <span className="font-medium tabular">{point?.published ?? 0}</span>
             </span>
             <span className="flex items-center gap-2">
-              <span className="size-2 rounded-sm bg-[#d4d4d8]" /> Drafts <span className="font-medium tabular">{point?.created ?? 0}</span>
+              <span className="size-2 rounded-sm bg-bar" /> Drafts <span className="font-medium tabular">{point?.created ?? 0}</span>
             </span>
             <span className="flex items-center gap-2">
               <span className="size-2 rounded-sm bg-bad" /> Failed <span className="font-medium tabular">{point?.failed ?? 0}</span>
@@ -54,7 +54,7 @@ export function ActivityChart({ data }: { data: ActivityPoint[] }) {
               const h = (v: number) => `${(v / max) * 100}%`;
               return (
                 <div key={d.day} onMouseEnter={() => setHover(i)} className={`flex h-full flex-1 items-end justify-center gap-[3px] rounded-md transition-colors ${i === active ? 'bg-raised' : ''}`}>
-                  <div className="w-[38%] rounded-t-[3px] bg-[#d4d4d8]" style={{ height: h(d.created) }} />
+                  <div className="w-[38%] rounded-t-[3px] bg-bar" style={{ height: h(d.created) }} />
                   <div className="flex w-[38%] flex-col justify-end" style={{ height: '100%' }}>
                     {d.failed > 0 && <div className="w-full rounded-t-[3px] bg-bad" style={{ height: h(d.failed) }} />}
                     <div className={`w-full bg-pencil ${d.failed ? '' : 'rounded-t-[3px]'}`} style={{ height: h(d.published) }} />

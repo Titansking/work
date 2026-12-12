@@ -54,6 +54,8 @@ Every endpoint returns the same envelope.
 | --- | --- |
 | 200 / 201 / 202 | Success, created, accepted (queued) |
 | 400 | Validation failed, malformed JSON, past schedule time |
+| 401 | Not signed in, session expired, wrong credentials |
+| 429 | Rate limit exceeded (`data.retryAfterSeconds`) |
 | 404 | Unknown post, job or route |
 | 409 | Invalid state change: publishing an unapproved post, editing after publishing started, retrying a job that has not failed |
 | 422 | Approving a post that still has blocking claims (`data` lists them) |
@@ -89,6 +91,31 @@ stateDiagram-v2
   failed --> queued: manual retry
 ```
 
+## Security
+
+- **Sessions.**
+  - A random 32-byte token goes into the `pd_session` cookie: `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
+  - The database stores only its SHA-256 hash as `Session.id`. Sessions expire after `SESSION_TTL_HOURS`. Logout deletes the row.
+  - Login returns one generic message for a wrong email or a wrong password, so attackers can't tell which emails have accounts.
+- **Passwords.** scrypt with a 16-byte random salt per password, compared in constant time (`timingSafeEqual`).
+- **CSRF.** The cookie is `SameSite=Lax` and the API only accepts JSON bodies. The UI and the API are served from the same origin, so no CORS headers are needed.
+- **Rate limiting.** A sliding-window log stored in Redis:
+
+  ```
+  ZREMRANGEBYSCORE key 0 (now - window)   -- drop requests older than the window
+  ZCARD key                               -- requests in the last `window` ms
+  if count < limit: ZADD key now id; PEXPIRE key window -> allowed
+  else: retryAfter = oldest + window - now               -> 429
+  ```
+
+  It runs as one Lua script, so concurrent requests can't both slip past the limit. A fixed window lets through bursts of twice the limit at a window boundary; this method doesn't. Clients get `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Policy` and `Retry-After`. If Redis is unreachable, requests are let through, so the limiter can't take the API down.
+
+  | Scope | Key | Limit |
+  | --- | --- | --- |
+  | All `/api` | user id, or IP when signed out | 300 / 60s |
+  | AI generate and regenerate | user id | 10 / 60s |
+  | Login | IP | 10 / 15 min |
+
 ## Reliability
 
 - **Approval gate.** It is enforced in two places: by `PublishingService` when the request comes in (409), and again by the worker when the job runs. The second check covers a post whose approval changed after it was queued.
@@ -106,6 +133,7 @@ stateDiagram-v2
 
 ```mermaid
 erDiagram
+  User ||--o{ Session : "sessions"
   Post ||--o{ ApprovalEvent : "history"
   Post ||--o{ PublishJob : "jobs (max 1 per platform)"
   Post {

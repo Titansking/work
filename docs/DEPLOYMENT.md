@@ -40,7 +40,7 @@ git push -u origin main
 | Start command | `cd server && npx prisma migrate deploy && node dist/index.js` |
 | Health check path | `/api/health` |
 | Instance type | Free |
-| Env vars | `NODE_VERSION=22`, `DATABASE_URL`, `REDIS_URL`, `GROQ_API_KEY`, `RUN_WORKER=true`, `MOCK_FAILURE_RATE=0.25` |
+| Env vars | `NODE_VERSION=22`, `NODE_ENV=production`, `DATABASE_URL`, `REDIS_URL`, `GROQ_API_KEY`, `RUN_WORKER=true`, `MOCK_FAILURE_RATE=0.25` |
 
 Migrations run on every start (`prisma migrate deploy` is safe to repeat).
 
@@ -55,7 +55,7 @@ Even without the ping, scheduled jobs are not lost. They stay in Redis and run a
 
 ## 5. Smoke test the live app
 
-1. Open `https://<app>.onrender.com`. The sidebar should show **AI: groq**.
+1. Open `https://<app>.onrender.com` and sign in with `demo@postdesk.app` / `Demo@12345`. The sidebar should show **AI: groq**.
 2. Go to **New post**, click **Fill sample business**, then **Generate draft**.
 3. Check the claim panel, then click **Approve** and **Publish now**.
 4. Open **Jobs** and watch the jobs move from queued to processing to published. Some attempts fail on purpose and retry.
@@ -86,3 +86,8 @@ GROQ_API_KEY=... docker compose up --build   # http://localhost:4000
 | `PUBLISH_ATTEMPTS` | no | `3` | |
 | `RUN_WORKER` | no | `true` | `false` when the worker runs as its own process |
 | `PORT` | no | `4000` | Render sets this itself |
+| `NODE_ENV` | prod | — | Set to `production` on Render so cookies get the `Secure` flag |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | no | `demo@postdesk.app` / `Demo@12345` | Demo account, created on boot |
+| `SESSION_TTL_HOURS` | no | `168` | |
+| `RATE_LIMIT_PER_MINUTE` | no | `300` | |
+| `AI_RATE_LIMIT_PER_MINUTE` | no | `10` | |

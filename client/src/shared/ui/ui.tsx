@@ -5,10 +5,10 @@ import type { JobStatus, PostStatus } from '../../features/posts/model/post.type
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-[#2a2a2a]',
+  primary: 'bg-ink text-page hover:bg-ink-hover',
   secondary: 'bg-card text-ink border border-line-strong hover:bg-raised',
   ghost: 'text-ink-2 hover:bg-raised hover:text-ink',
-  danger: 'bg-card text-bad border border-line-strong hover:bg-[#fdf3f3]',
+  danger: 'bg-card text-bad border border-line-strong hover:bg-bad-soft',
 };
 
 export function Button({
@@ -98,7 +98,7 @@ export const inputClass =
 
 export function ErrorNote({ message }: { message: string | null }) {
   if (!message) return null;
-  return <p className="rounded-lg border border-[rgb(220_38_38/0.2)] bg-[#fdf3f3] px-3 py-2 text-sm text-bad">{message}</p>;
+  return <p className="rounded-lg border border-bad/20 bg-bad-soft px-3 py-2 text-sm text-bad">{message}</p>;
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {

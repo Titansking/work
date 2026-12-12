@@ -8,31 +8,18 @@ export class ApiError extends Error {
   }
 }
 
-const ACTOR_KEY = 'postdesk.reviewer';
-
-export function getReviewer(): string {
-  try {
-    return localStorage.getItem(ACTOR_KEY) || 'Demo reviewer';
-  } catch {
-    return 'Demo reviewer';
-  }
-}
-
-export function setReviewer(name: string) {
-  try {
-    localStorage.setItem(ACTOR_KEY, name);
-  } catch {
-    /* storage unavailable, keep default */
-  }
-}
-
 /** Unwraps the API envelope { status, data, message }. */
 export async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', 'x-actor': getReviewer(), ...init.headers },
+    headers: { 'content-type': 'application/json', ...init.headers },
+    credentials: 'same-origin',
   });
   const body = (await res.json().catch(() => null)) as { status?: string; data?: unknown; message?: string } | null;
+  // Session expired while using the app: go to the login page.
+  if (res.status === 401 && !path.startsWith('/auth/') && location.pathname !== '/login') {
+    location.assign(`/login`);
+  }
   if (!res.ok || body?.status !== 'success') {
     const details = body?.data;
     const first =

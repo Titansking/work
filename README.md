@@ -6,7 +6,7 @@ Postdesk is a web app where a business drafts social media posts with AI, review
 
 - **Live app:** _add Render URL_
 - **Demo video:** _add link_
-- **Login:** none needed. Type a reviewer name in the sidebar; it is recorded in the approval history.
+- **Demo login:** `demo@postdesk.app` / `Demo@12345` (the login page also has a "Use demo" button)
 
 ## Documentation
 
@@ -27,6 +27,9 @@ Postdesk is a web app where a business drafts social media posts with AI, review
 | Safety in the worker | The worker re-checks that the post is still approved before publishing. If not, the job fails without retrying. |
 | Dashboard | Shows total, scheduled and published posts, failed jobs, the queue broken down by status, and recent jobs. Updates live by polling. |
 | Jobs | Status filter: Queued, Scheduled, Processing, Published, Failed. Job details show attempts, last error, external id, idempotency key and a log line for each attempt. |
+| Authentication | Sessions are stored on the server behind a cookie that scripts can't read, sent only over HTTPS in production and only on same-site requests. Passwords are hashed with scrypt. The database keeps only a SHA-256 hash of each session token. All post, job and dashboard routes require a signed-in user, and that user is recorded in the approval history. |
+| Rate limiting | A sliding-window log in Redis: a sorted set per client, updated atomically by a Lua script. It sends `RateLimit-*` and `Retry-After` headers and returns 429 when the limit is hit. Limits: 300 requests/min per user or IP for the whole API, 10/min per user for AI generation, and 10 login attempts per 15 min per IP. If Redis is down, requests are let through. |
+| Themes | Light and dark graphite themes. The new theme spreads out in a growing circle from the toggle button (View Transitions API). The choice is saved, and the default follows the operating system setting. |
 
 ## Architecture
 
@@ -83,7 +86,10 @@ shared/                        http client, polling hook, UI primitives
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/health` | AI provider and publisher info |
+| POST | `/api/auth/login` | `{ email, password }` → sets the `pd_session` cookie |
+| POST | `/api/auth/logout` | clears the session |
+| GET | `/api/auth/me` | current user, or 401 |
+| GET | `/api/health` | AI provider and publisher info (public) |
 | GET | `/api/dashboard` | counts and recent jobs |
 | GET | `/api/posts?status=` | list |
 | GET | `/api/posts/:id` | includes history and jobs |
@@ -133,6 +139,8 @@ cd server && npm test
 
 The tests cover:
 - the claim validator rules,
+- password hashing, session lifecycle and expiry,
+- the sliding-window rate limiter (rolling capacity, retry time),
 - the approval gate (blocking claims, edits resetting approval, content locked after publishing),
 - publish idempotency,
 - scheduling validation,
@@ -151,6 +159,9 @@ The tests cover:
 | `MOCK_FAILURE_RATE` | 0–1, share of mock publish attempts that fail (default 0.25) |
 | `PUBLISH_ATTEMPTS` | BullMQ attempts per job (default 3) |
 | `RUN_WORKER` | `true` runs the worker inside the API process |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | demo account, created or updated on every boot |
+| `SESSION_TTL_HOURS` | session lifetime (default 168) |
+| `RATE_LIMIT_PER_MINUTE` / `AI_RATE_LIMIT_PER_MINUTE` | sliding-window limits (default 300 / 10) |
 | `PORT` | default 4000 |
 
 ## Deployment
@@ -168,6 +179,6 @@ The free Render instance sleeps when idle, so the first request can take about 3
 
 ## Trade-offs and next steps
 
-- **No authentication.** The reviewer name is self-declared. Next step: login with roles (editor, approver).
+- **One demo account and no sign-up.** The `role` column exists; next step is separate editor and approver permissions.
 - **Mock publisher.** Swapping in the Meta Graph API means adding a `SocialProvider` implementation.
 - **Job logs are stored as a JSON column.** Fine for one worker; move them to a table if workers scale out.

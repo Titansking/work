@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { LayoutGrid, ListChecks, PenLine, Rows3 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { getReviewer, setReviewer } from '../shared/api/http';
+import { LogOut } from 'lucide-react';
+import { Brand } from './Brand';
+import { ThemeToggle } from '../shared/ui/theme';
+import { useAuth } from '../features/auth/viewmodel/AuthProvider';
 import { dashboardApi } from '../features/dashboard/model/dashboard.api';
 
 const NAV = [
@@ -10,20 +13,6 @@ const NAV = [
   { to: '/posts', label: 'Posts', icon: Rows3 },
   { to: '/jobs', label: 'Jobs', icon: ListChecks },
 ];
-
-function Brand() {
-  return (
-    <div className="flex items-center gap-2">
-      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="8" fill="#171717" />
-        <path d="M9 22.5c4-1 9.5-1 14 0" stroke="#5b7fe6" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        <rect x="9" y="9" width="14" height="2.4" rx="1.2" fill="#fafafa" />
-        <rect x="9" y="14" width="9" height="2.4" rx="1.2" fill="#a1a1a6" />
-      </svg>
-      <span className="text-[16px] font-semibold tracking-[-0.01em]">Postdesk</span>
-    </div>
-  );
-}
 
 function SystemStatus() {
   const [health, setHealth] = useState<{ ai: string; publisher: string } | null>(null);
@@ -50,15 +39,14 @@ function SystemStatus() {
 
 const CRUMBS: Record<string, string> = { '': 'Overview', compose: 'New post', posts: 'Posts', jobs: 'Jobs' };
 
-function TopBar({ reviewer }: { reviewer: string }) {
+function TopBar() {
   const parts = useLocation().pathname.split('/').filter(Boolean);
   const crumbs = parts.length === 0 ? [{ to: '/', label: 'Overview' }] : parts.map((p, i) => ({
     to: '/' + parts.slice(0, i + 1).join('/'),
     label: CRUMBS[p] ?? 'Post',
   }));
-  const initials = reviewer.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'R';
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-line bg-[rgb(250_250_250/0.85)] px-4 backdrop-blur sm:px-8">
+    <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b border-line bg-topbar px-4 backdrop-blur sm:px-8">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
         <span className="text-ink-3">Workspace</span>
         {crumbs.map((c, i) => (
@@ -77,18 +65,19 @@ function TopBar({ reviewer }: { reviewer: string }) {
           <span className="size-1.5 rounded-full bg-warn" />
           Sandbox · mock publishing
         </span>
-        <span title={reviewer} className="flex size-8 items-center justify-center rounded-full bg-ink text-xs font-medium text-white">{initials}</span>
+        <ThemeToggle />
       </div>
     </header>
   );
 }
 
 export function AppShell() {
-  const [reviewer, setName] = useState(getReviewer);
+  const { user, logout } = useAuth();
+  const initials = (user?.name ?? 'U').split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="border-b border-line bg-[#f4f4f5] px-4 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0 lg:py-6">
+      <aside className="border-b border-line bg-sidebar px-4 py-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0 lg:py-6">
         <div className="px-2">
           <Brand />
         </div>
@@ -100,7 +89,7 @@ export function AppShell() {
               end={end}
               className={({ isActive }) =>
                 `flex h-9 shrink-0 items-center gap-3 rounded-lg px-2 text-sm transition-colors duration-150 ${
-                  isActive ? 'bg-card font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-line' : 'text-ink-2 hover:bg-[rgb(23_23_23/0.04)] hover:text-ink'
+                  isActive ? 'bg-card font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-line' : 'text-ink-2 hover:bg-hover hover:text-ink'
                 }`
               }
             >
@@ -110,23 +99,21 @@ export function AppShell() {
           ))}
         </nav>
         <div className="mt-auto hidden space-y-6 px-2 lg:block">
-          <label className="block">
-            <span className="mb-2 block text-xs text-ink-3">Reviewing as</span>
-            <input
-              className="h-8 w-full rounded-lg border border-line-strong bg-card px-2 text-sm focus:border-pencil focus:outline-none"
-              value={reviewer}
-              maxLength={60}
-              onChange={(e) => {
-                setName(e.target.value);
-                setReviewer(e.target.value);
-              }}
-            />
-          </label>
+          <div className="flex items-center gap-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-medium text-page">{initials}</span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-sm font-medium">{user?.name}</p>
+              <p className="truncate text-xs text-ink-3">{user?.email}</p>
+            </div>
+            <button onClick={logout} aria-label="Sign out" title="Sign out" className="rounded-md p-1.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink">
+              <LogOut size={16} strokeWidth={1.5} />
+            </button>
+          </div>
           <SystemStatus />
         </div>
       </aside>
       <div className="min-w-0">
-        <TopBar reviewer={reviewer} />
+        <TopBar />
         <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-8 lg:py-10">
           <Outlet />
         </main>

@@ -31,6 +31,16 @@ flowchart TB
     jrepo[PublishJobRepository]
     mock[MockSocialProvider]
   end
+  subgraph auth[features/auth]
+    ar[auth.routes.ts<br/>login, logout, me]
+    am[auth.middleware.ts<br/>loadUser, requireAuth]
+    asv[AuthService<br/>sessions, scrypt]
+    arepo[AuthRepository]
+  end
+  subgraph rl[shared/rateLimit]
+    rlm[rateLimit middleware]
+    sw[sliding window<br/>Redis ZSET + Lua]
+  end
   subgraph dash[features/dashboard]
     dr[dashboard.routes.ts]
   end
@@ -59,6 +69,9 @@ flowchart TB
   prepo & jrepo --> prisma
   queue & worker --> redis
   app --> errors --> respond
+  app --> am & rlm & ar
+  am & ar --> asv --> arepo --> prisma
+  rlm --> sw --> redis
 ```
 
 | Module | Depends on | Used by |
@@ -73,7 +86,8 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  App[App.tsx<br/>router] --> Shell[app/AppShell<br/>sidebar, reviewer name, system status]
+  App[App.tsx<br/>router + RequireAuth] --> Login[LoginPage] --> avm[useLoginViewModel] --> authp[AuthProvider / authApi]
+  App --> Shell[app/AppShell<br/>sidebar, user, top bar, ThemeToggle]
   Shell --> Dash[DashboardPage]
   Shell --> Compose[ComposePage]
   Shell --> Posts[PostsPage]
@@ -94,6 +108,7 @@ flowchart TB
 
 | Screen | Route | ViewModel exposes |
 | --- | --- | --- |
+| Login | `/login` | credentials, `submit`, `useDemo` |
 | Overview | `/` | stats, success rate, recent jobs (polls every 3s) |
 | New post | `/compose` | form state, validation, `submit`, `fillSample` |
 | Posts | `/posts` | filtered posts, status tabs (polls every 5s) |

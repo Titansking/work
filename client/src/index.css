@@ -23,7 +23,48 @@
   --color-bad: #dc2626;
   --color-warn: #b45309;
 
+  --color-sidebar: #f4f4f5;
+  --color-topbar: rgb(250 250 250 / 0.85);
+  --color-hover: rgb(23 23 23 / 0.04);
+  --color-ink-hover: #2a2a2a;
+  --color-bad-soft: #fdf3f3;
+  --color-bar: #d4d4d8;
+
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Graphite ramp (dark) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #141415;
+  --color-card: #19191b;
+  --color-raised: #232325;
+  --color-sidebar: #0f0f10;
+  --color-topbar: rgb(20 20 21 / 0.85);
+  --color-ink: #ededed;
+  --color-ink-2: #a1a1a6;
+  --color-ink-3: #85858b;
+  --color-line: rgb(237 237 237 / 0.08);
+  --color-line-strong: rgb(237 237 237 / 0.14);
+  --color-hover: rgb(237 237 237 / 0.05);
+  --color-ink-hover: #d4d4d4;
+  --color-pencil: #7d9cf0;
+  --color-pencil-soft: rgb(125 156 240 / 0.12);
+  --color-good: #4cc38a;
+  --color-bad: #e5484d;
+  --color-bad-soft: rgb(229 72 77 / 0.1);
+  --color-warn: #e0a33b;
+  --color-bar: #3a3a3d;
+}
+
+/* Theme switch: the new theme grows as a circle from the toggle (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 1;
 }
 
 html,
