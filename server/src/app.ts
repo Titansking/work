@@ -7,6 +7,7 @@ import { llm } from './features/generation/llm.js';
 import { postRouter } from './features/posts/post.routes.js';
 import { jobRouter } from './features/publishing/publishing.routes.js';
 import { errorHandler, notFoundRoute } from './shared/errors.js';
+import { ok } from './shared/respond.js';
 
 export function createApp() {
   const app = express();
@@ -14,7 +15,7 @@ export function createApp() {
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, ai: llm ? llm.provider : 'not-configured', publisher: 'mock' });
+    ok(res, { ai: llm ? llm.provider : 'not-configured', publisher: 'mock' }, 'Service healthy');
   });
   app.use('/api/posts', postRouter);
   app.use('/api/jobs', jobRouter);

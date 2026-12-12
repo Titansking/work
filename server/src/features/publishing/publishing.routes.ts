@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { publishingService } from '../../container.js';
 import { notFound } from '../../shared/errors.js';
+import { ok } from '../../shared/respond.js';
 import { prismaPublishJobRepository as jobs } from './publishJob.repository.js';
 
 const statusQuery = z.enum(['queued', 'scheduled', 'processing', 'published', 'failed']).optional();
@@ -9,13 +10,13 @@ const statusQuery = z.enum(['queued', 'scheduled', 'processing', 'published', 'f
 export const jobRouter = Router();
 
 jobRouter.get('/', async (req, res) => {
-  res.json(await jobs.list({ status: statusQuery.parse(req.query.status || undefined) }));
+  ok(res, await jobs.list({ status: statusQuery.parse(req.query.status || undefined) }), 'Jobs fetched');
 });
 jobRouter.get('/:id', async (req, res) => {
   const job = await jobs.findById(req.params.id);
   if (!job) throw notFound('Job');
-  res.json(job);
+  ok(res, job, 'Job fetched');
 });
 jobRouter.post('/:id/retry', async (req, res) => {
-  res.json(await publishingService.retry(req.params.id));
+  ok(res, await publishingService.retry(req.params.id), 'Job re-queued', 202);
 });

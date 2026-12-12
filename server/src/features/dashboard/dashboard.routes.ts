@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../../shared/prisma.js';
+import { ok } from '../../shared/respond.js';
 import { prismaPublishJobRepository as jobs } from '../publishing/publishJob.repository.js';
 
 export const dashboardRouter = Router();
@@ -13,7 +14,7 @@ dashboardRouter.get('/', async (_req, res) => {
   ]);
   const posts = { draft: 0, approved: 0, rejected: 0 };
   for (const r of byPostStatus) posts[r.status] = r._count._all;
-  res.json({
+  ok(res, {
     totalPosts,
     posts,
     jobs: jobsByStatus,
@@ -21,5 +22,5 @@ dashboardRouter.get('/', async (_req, res) => {
     publishedPosts: jobsByStatus.published,
     failedJobs: jobsByStatus.failed,
     recentJobs,
-  });
+  }, 'Dashboard stats');
 });

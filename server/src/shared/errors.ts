@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { fail } from './respond.js';
 
 export class AppError extends Error {
   status: number;
@@ -22,17 +23,26 @@ export const notFoundRoute: RequestHandler = (req, _res, next) =>
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
-    res.status(400).json({ error: 'Validation failed', details: err.issues });
+    fail(res, 400, 'Validation failed', err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     return;
   }
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: err.message, details: err.details });
+    fail(res, err.status, err.message, err.details ?? null);
     return;
   }
   if (err?.name === 'CastError') {
-    res.status(400).json({ error: 'Invalid id' });
+    fail(res, 400, 'Invalid id');
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    fail(res, 400, 'Malformed JSON body');
+    return;
+  }
+  // Prisma: record not found / invalid uuid
+  if (err?.code === 'P2025') {
+    fail(res, 404, 'Record not found');
     return;
   }
   console.error(err);
-  res.status(500).json({ error: 'Internal server error' });
+  fail(res, 500, 'Internal server error');
 };

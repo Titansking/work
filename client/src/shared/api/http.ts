@@ -26,20 +26,20 @@ export function setReviewer(name: string) {
   }
 }
 
+/** Unwraps the API envelope { status, data, message }. */
 export async function http<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: { 'content-type': 'application/json', 'x-actor': getReviewer(), ...init.headers },
   });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const details = body.details;
-    const first = Array.isArray(details) && details[0]?.message && details[0]?.path
-      ? ` (${details[0].path.join('.')}: ${details[0].message})`
-      : '';
-    throw new ApiError(res.status, `${body.error ?? `Request failed (${res.status})`}${first}`, details);
+  const body = (await res.json().catch(() => null)) as { status?: string; data?: unknown; message?: string } | null;
+  if (!res.ok || body?.status !== 'success') {
+    const details = body?.data;
+    const first =
+      Array.isArray(details) && details[0]?.path && details[0]?.message ? ` (${details[0].path}: ${details[0].message})` : '';
+    throw new ApiError(res.status, `${body?.message ?? `Request failed (${res.status})`}${first}`, details);
   }
-  return body as T;
+  return body.data as T;
 }
 
 export const post = <T>(path: string, body: unknown = {}) =>

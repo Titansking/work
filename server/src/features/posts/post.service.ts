@@ -7,7 +7,7 @@ import type { PostRepository, PostWithRelations } from './post.repository.js';
 import type { EditInput, GenerateInput } from './post.schema.js';
 
 /** Runs the content graph and turns provider failures (rate limits, bad JSON) into a 502. */
-async function generateContent(llm: LlmClient, brief: BriefInput) {
+async function generateContent(llm: LlmClient, brief: BriefInput): ReturnType<typeof runContentGraph> {
   try {
     return await generateContent(llm, brief);
   } catch (err) {
