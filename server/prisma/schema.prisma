@@ -103,3 +103,32 @@ model PublishJob {
   @@unique([postId, platform])
   @@index([status])
 }
+
+enum Role {
+  admin
+  reviewer
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(reviewer)
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+// Server-side sessions. The id is the SHA-256 of the cookie token, so a leaked
+// database row cannot be replayed as a cookie.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}

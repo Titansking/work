@@ -4,6 +4,8 @@ import { postService, publishingService } from '../../container.js';
 import { actorOf } from '../../shared/actor.js';
 import { ok } from '../../shared/respond.js';
 import { validateBody } from '../../shared/validate.js';
+import { env } from '../../config/env.js';
+import { rateLimit } from '../../shared/rateLimit/rateLimit.middleware.js';
 import { editSchema, generateSchema, regenerateSchema, reviewSchema } from './post.schema.js';
 
 const publishSchema = z.discriminatedUnion('mode', [
@@ -14,16 +16,19 @@ const statusQuery = z.enum(['draft', 'approved', 'rejected']).optional();
 
 export const postRouter = Router();
 
+// AI calls cost money and quota: tighter sliding window per user.
+const aiLimiter = rateLimit({ name: 'ai', limit: env.AI_RATE_LIMIT_PER_MINUTE, windowMs: 60_000 });
+
 postRouter.get('/', async (req, res) => {
   ok(res, await postService.list(statusQuery.parse(req.query.status || undefined)), 'Posts fetched');
 });
 postRouter.get('/:id', async (req, res) => {
   ok(res, await postService.get(req.params.id), 'Post fetched');
 });
-postRouter.post('/generate', validateBody(generateSchema), async (req, res) => {
+postRouter.post('/generate', aiLimiter, validateBody(generateSchema), async (req, res) => {
   ok(res, await postService.generate(req.body, actorOf(req)), 'Draft generated', 201);
 });
-postRouter.post('/:id/regenerate', validateBody(regenerateSchema), async (req, res) => {
+postRouter.post('/:id/regenerate', aiLimiter, validateBody(regenerateSchema), async (req, res) => {
   ok(res, await postService.regenerate(req.params.id, req.body.instructions, actorOf(req)), 'Draft regenerated');
 });
 postRouter.put('/:id', validateBody(editSchema), async (req, res) => {
