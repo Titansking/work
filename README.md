@@ -53,7 +53,11 @@ Browser ──HTTP──> Express API ──Prisma──> PostgreSQL
 
 ```
 config/env.ts                 zod-validated environment
-shared/                       errors, validation middleware, prisma, redis options
+shared/                       errors, validation, response envelope, redis, rate limit
+  postgres/client.ts          Prisma client  (schema + migrations live in server/prisma/)
+  mongo/connection.ts         Mongoose connection + index sync
+  mongo/models.ts             Mongo schemas and indexes
+repositories.ts               DB_PROVIDER -> Prisma or Mongoose repositories
 features/
   generation/                 claimValidator, llm client, contentGraph (LangGraph)
   posts/                      schema (zod) -> routes (controller) -> service -> repository
@@ -62,6 +66,15 @@ features/
 container.ts                  wires repositories into services
 index.ts / worker.ts          API (+ in-process worker) / standalone worker
 ```
+
+Database setup files:
+
+| | PostgreSQL | MongoDB |
+| --- | --- | --- |
+| Schema | `server/prisma/schema.prisma` | `server/src/shared/mongo/models.ts` |
+| Migrations | `server/prisma/migrations/` | none (indexes synced on connect) |
+| Connection | `server/src/shared/postgres/client.ts` | `server/src/shared/mongo/connection.ts` |
+| Repositories | `features/*/*.repository.ts` | `features/*/*.repository.mongo.ts` |
 
 Each feature follows **routes → service → repository**:
 - Services hold the business rules (approval gate, editability, idempotency, retry handling) and depend on repository *interfaces*.
