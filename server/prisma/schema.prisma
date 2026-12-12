@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Tone {
+  professional
+  friendly
+  witty
+  inspirational
+  urgent
+}
+
+enum Platform {
+  facebook
+  instagram
+}
+
+// Content review lifecycle. Publishing state lives on PublishJob.
+enum PostStatus {
+  draft
+  approved
+  rejected
+}
+
+enum JobStatus {
+  queued
+  scheduled
+  processing
+  published
+  failed
+}
+
+enum ApprovalAction {
+  generated
+  regenerated
+  edited
+  approved
+  rejected
+  publish_requested
+}
+
+model Post {
+  id               String        @id @default(uuid())
+  businessName     String
+  businessDetails  String
+  topic            String
+  targetAudience   String
+  tone             Tone
+  platforms        Platform[]
+  caption          String
+  hashtags         String[]
+  cta              String
+  status           PostStatus    @default(draft)
+  // Claim-validation output: { blocking: Issue[], warnings: Issue[] }
+  validation       Json
+  generationMeta   Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  history          ApprovalEvent[]
+  jobs             PublishJob[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ApprovalEvent {
+  id        String         @id @default(uuid())
+  postId    String
+  post      Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  action    ApprovalAction
+  actor     String
+  note      String?
+  // Snapshot of the content at the time of the action, for audit.
+  snapshot  Json?
+  createdAt DateTime       @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model PublishJob {
+  id             String     @id @default(uuid())
+  postId         String
+  post           Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform       Platform
+  // One publish per post+platform, enforced by the database.
+  idempotencyKey String     @unique
+  status         JobStatus
+  scheduledAt    DateTime?
+  attempts       Int        @default(0)
+  maxAttempts    Int
+  lastError      String?
+  externalId     String?
+  publishedAt    DateTime?
+  logs           Json       @default("[]")
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([postId, platform])
+  @@index([status])
+}
