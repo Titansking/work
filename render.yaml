@@ -3,10 +3,12 @@ services:
     name: postdesk
     runtime: node
     plan: free
-    buildCommand: cd client && npm ci && npm run build && cd ../server && npm ci && npm run build
+    buildCommand: cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build
     startCommand: cd server && npx prisma migrate deploy && node dist/index.js
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL

@@ -6,6 +6,16 @@ import type { LlmClient } from '../generation/llm.js';
 import type { PostRepository, PostWithRelations } from './post.repository.js';
 import type { EditInput, GenerateInput } from './post.schema.js';
 
+/** Runs the content graph and turns provider failures (rate limits, bad JSON) into a 502. */
+async function generateContent(llm: LlmClient, brief: BriefInput) {
+  try {
+    return await generateContent(llm, brief);
+  } catch (err) {
+    console.error('[ai]', err);
+    throw new AppError(502, `AI provider error: ${(err as Error).message.slice(0, 200)}`);
+  }
+}
+
 const snapshot = (p: { caption: string; hashtags: string[]; cta: string }) => ({
   caption: p.caption,
   hashtags: p.hashtags,
@@ -43,7 +53,7 @@ export class PostService {
 
   async generate(input: GenerateInput, actor: string) {
     const llm = this.requireLlm();
-    const { draft, validation, revisions } = await runContentGraph(llm, input);
+    const { draft, validation, revisions } = await generateContent(llm, input);
     const post = await this.posts.create({
       ...input,
       ...draft,
@@ -59,7 +69,7 @@ export class PostService {
     this.assertEditable(post);
     const llm = this.requireLlm();
     const brief: BriefInput = { ...post, instructions };
-    const { draft, validation, revisions } = await runContentGraph(llm, brief);
+    const { draft, validation, revisions } = await generateContent(llm, brief);
     await this.posts.update(id, {
       ...draft,
       status: 'draft',
