@@ -1,0 +1,164 @@
+# Postdesk
+
+Postdesk is a web app where a business drafts social media posts with AI, reviews them, and publishes them. A reviewer edits and approves each draft before it can go to **Facebook** or **Instagram**. Publishing runs as background jobs that retry on failure and never publish the same post twice.
+
+> **Publishing uses a mock provider.** No real Facebook or Instagram API is called. The mock fails about 25% of attempts on purpose (`MOCK_FAILURE_RATE`), so retries and failures show up during a demo.
+
+- **Live app:** _add Render URL_
+- **Demo video:** _add link_
+- **Login:** none needed. Type a reviewer name in the sidebar; it is recorded in the approval history.
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| AI generation | You enter the business details, topic, audience, tone and platforms. A LangGraph flow writes the caption, hashtags and call to action (CTA), checks every claim, and revises once when needed. |
+| Claim validation | Two checks run on each draft. **Deterministic rules** flag ranking, "best", guarantee, 100%, medical, income and instant-result claims; a flagged phrase is allowed only if it appears word for word in the business details. An **AI review pass** lists claims the facts don't support. Rule hits block approval, and AI findings are shown as warnings. Flagged phrases get a wavy underline in the preview. |
+| Edit and regenerate | Manual edits are re-checked by the rules. Regenerate accepts extra instructions. Any change sends the post back to draft, so it needs approval again. |
+| Approval | Approve, Reject and Edit, each with an optional note. Every action is saved in `ApprovalEvent` with the reviewer's name and a snapshot of the content. Once publishing starts, the content is locked. |
+| Publishing | Publish now, or schedule for a future time. BullMQ runs a delayed job per platform, with 3 attempts and exponential backoff (5s, 10s). A failed job can be retried by hand. |
+| Idempotency | The key `postId-platform` is used three times: as a **unique column** in Postgres (one job per post and platform), as the **BullMQ jobId** (one queued job per key), and in the **worker**, which skips jobs that are already published. Repeat publish requests return the existing jobs. |
+| Safety in the worker | The worker re-checks that the post is still approved before publishing. If not, the job fails without retrying. |
+| Dashboard | Shows total, scheduled and published posts, failed jobs, the queue broken down by status, and recent jobs. Updates live by polling. |
+| Jobs | Status filter: Queued, Scheduled, Processing, Published, Failed. Job details show attempts, last error, external id, idempotency key and a log line for each attempt. |
+
+## Architecture
+
+```
+client/  React 19 + Vite + Tailwind, feature-based MVVM
+server/  Node + Express 5 + TypeScript, feature-based clean architecture
+         Prisma + PostgreSQL, BullMQ + Redis, LangGraph + Groq (Llama 3.3 70B)
+```
+
+```
+Browser ──HTTP──> Express API ──Prisma──> PostgreSQL
+                     │  │
+                     │  └──LangGraph: generate -> validate -> revise? -> validate
+                     │                 (Groq LLM + rule-based claim checks)
+                     └──BullMQ queue──> Redis ──> Worker ──> Mock social provider
+                                                    └──Prisma (job status, logs)
+```
+
+### Server layout (`server/src`)
+
+```
+config/env.ts                 zod-validated environment
+shared/                       errors, validation middleware, prisma, redis options
+features/
+  generation/                 claimValidator, llm client, contentGraph (LangGraph)
+  posts/                      schema (zod) -> routes (controller) -> service -> repository
+  publishing/                 service, queue, worker, processor, mock provider, repository
+  dashboard/                  stats endpoint
+container.ts                  wires repositories into services
+index.ts / worker.ts          API (+ in-process worker) / standalone worker
+```
+
+Each feature follows **routes → service → repository**:
+- Services hold the business rules (approval gate, editability, idempotency, retry handling) and depend on repository *interfaces*.
+- Prisma repositories are injected through `container.ts`.
+- Tests inject in-memory fakes, so they need no database.
+
+### Client layout (`client/src`)
+
+```
+features/<feature>/model       API calls and types
+features/<feature>/viewmodel   hooks with state and actions (useXViewModel)
+features/<feature>/view        React components, no data logic
+shared/                        http client, polling hook, UI primitives
+```
+
+### Data model (PostgreSQL)
+
+- `Post` holds the business brief, the generated content, `status` (draft, approved, rejected), `validation` (json) and `generationMeta`.
+- `ApprovalEvent` is the audit trail: action, actor, note, content snapshot and time. It links to `Post` with a foreign key and cascade delete.
+- `PublishJob` holds one row per post and platform: `idempotencyKey` (unique), `status` (queued, scheduled, processing, published, failed), attempts, `lastError`, `externalId` and `logs`. It also has a unique constraint on `(postId, platform)`.
+
+### API
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/health` | AI provider and publisher info |
+| GET | `/api/dashboard` | counts and recent jobs |
+| GET | `/api/posts?status=` | list |
+| GET | `/api/posts/:id` | includes history and jobs |
+| POST | `/api/posts/generate` | brief → AI draft |
+| POST | `/api/posts/:id/regenerate` | `{ instructions? }` |
+| PUT | `/api/posts/:id` | `{ caption, hashtags[], cta }` |
+| POST | `/api/posts/:id/approve` / `reject` | `{ note? }` |
+| POST | `/api/posts/:id/publish` | `{ mode: "now" }` or `{ mode: "schedule", scheduledAt }` |
+| GET | `/api/jobs?status=`, `/api/jobs/:id` | job list and details |
+| POST | `/api/jobs/:id/retry` | failed jobs only |
+
+Validation errors return `400` with zod issues. Other errors:
+- `404` for an unknown id.
+- `409` for an invalid state change, such as publishing an unapproved post.
+- `422` for approving a post with blocking claims.
+- `503` when the AI provider or the queue is unavailable.
+
+## Run locally
+
+Requires Node 20+, PostgreSQL and Redis.
+
+```bash
+# 1. Config
+cp server/.env.example server/.env      # set DATABASE_URL, REDIS_URL, GROQ_API_KEY
+
+# 2. Server
+cd server && npm install && npx prisma migrate deploy && npm run dev   # :4000, worker runs in-process
+
+# 3. Client (second terminal)
+cd client && npm install && npm run dev                                 # :5173, proxies /api
+```
+
+### With Docker
+
+```bash
+GROQ_API_KEY=your_key docker compose up --build    # app on http://localhost:4000
+```
+
+This starts Postgres, Redis, the API (which also serves the built UI) and a **separate worker** container.
+
+### Tests
+
+```bash
+cd server && npm test
+```
+
+The tests cover:
+- the claim validator rules,
+- the approval gate (blocking claims, edits resetting approval, content locked after publishing),
+- publish idempotency,
+- scheduling validation,
+- retry handling (non-final vs final attempt),
+- skipping already-published jobs,
+- refusing to publish a post that lost its approval.
+
+## Environment variables
+
+| Name | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis URL (`rediss://` for TLS, e.g. Upstash) |
+| `GROQ_API_KEY` | Groq API key for generation and AI claim review |
+| `GROQ_MODEL` | default `llama-3.3-70b-versatile` |
+| `MOCK_FAILURE_RATE` | 0–1, share of mock publish attempts that fail (default 0.25) |
+| `PUBLISH_ATTEMPTS` | BullMQ attempts per job (default 3) |
+| `RUN_WORKER` | `true` runs the worker inside the API process |
+| `PORT` | default 4000 |
+
+## Deployment
+
+The app is deployed on Render's free web service (see `render.yaml`) with:
+- PostgreSQL on Neon,
+- Redis on Upstash,
+- the LLM on Groq.
+
+All of these are free plans. The API, the BullMQ worker and the built React app run in **one process** so they fit a single free instance. Set `RUN_WORKER=false` and run `node dist/worker.js` as its own service to scale them apart, as `docker-compose.yml` does.
+
+The free Render instance sleeps when idle, so the first request can take about 30 seconds. An external uptime ping keeps it awake, so scheduled jobs fire on time.
+
+## Trade-offs and next steps
+
+- **No authentication.** The reviewer name is self-declared. Next step: login with roles (editor, approver).
+- **Mock publisher.** Swapping in the Meta Graph API means adding a `SocialProvider` implementation.
+- **Job logs are stored as a JSON column.** Fine for one worker; move them to a table if workers scale out.
