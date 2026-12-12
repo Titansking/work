@@ -8,6 +8,12 @@ Postdesk is a web app where a business drafts social media posts with AI, review
 - **Demo video:** _add link_
 - **Login:** none needed. Type a reviewer name in the sidebar; it is recorded in the approval history.
 
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, response contract, state machines, data model, reliability
+- [docs/COMPONENT_MAP.md](docs/COMPONENT_MAP.md): backend and frontend module maps, request sequence
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): step-by-step deploy on Render, Neon, Upstash and Groq
+
 ## Features
 
 | Area | What it does |
@@ -89,7 +95,8 @@ shared/                        http client, polling hook, UI primitives
 | GET | `/api/jobs?status=`, `/api/jobs/:id` | job list and details |
 | POST | `/api/jobs/:id/retry` | failed jobs only |
 
-Validation errors return `400` with zod issues. Other errors:
+Every response uses one envelope: `{ "status": "success" | "error", "data": ..., "message": "..." }`.
+Validation errors return `400` with `data` listing `{ path, message }` for each field. Other errors:
 - `404` for an unknown id.
 - `409` for an invalid state change, such as publishing an unapproved post.
 - `422` for approving a post with blocking claims.
@@ -147,6 +154,8 @@ The tests cover:
 | `PORT` | default 4000 |
 
 ## Deployment
+
+Step-by-step guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 The app is deployed on Render's free web service (see `render.yaml`) with:
 - PostgreSQL on Neon,
